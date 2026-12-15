@@ -1,6 +1,6 @@
 // Кэш: оболочка приложения — сеть сначала; картинки — кэш сначала (работает без сети для уже виденного).
-const SHELL = 'holst-shell-v6', IMG = 'holst-img-v1';
-const FILES = ['./', 'index.html', 'app.js', 'works.js', 'auto.js', 'images.js', 'gallery.js', 'viewer.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
+const SHELL = 'holst-shell-v7', IMG = 'holst-img-v1';
+const FILES = ['./', 'index.html', 'app.js', 'works.js', 'auto.js', 'images.js', 'gallery.js', 'viewer.js', 'photos.js', 'plots.json', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

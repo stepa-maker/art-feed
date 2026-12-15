@@ -3,7 +3,9 @@
   // Вручную описанные работы + большой автоматический каталог
   WORKS.forEach(w => { if (IMAGES[w.id]) { w.src = IMAGES[w.id].src; w.cur = true; w.n = 45; } });
   const AUTO_LIST = typeof AUTO !== 'undefined' ? AUTO : [];
-  const POOL = [...WORKS.filter(w => w.src), ...AUTO_LIST];
+  const PHOTO_LIST = typeof PHOTOS !== 'undefined' ? PHOTOS : [];
+  const PHOTO_IDS = new Set(PHOTO_LIST.map(p => p.id));
+  const POOL = [...WORKS.filter(w => w.src), ...AUTO_LIST.filter(a => !PHOTO_IDS.has(a.id)), ...PHOTO_LIST];
   const BY_ID = Object.fromEntries(POOL.map(w => [w.id, w]));
   const ERA_IDX = Object.fromEntries(ERAS.map((e, i) => [e.id, i]));
   const ERA_NAME = Object.fromEntries(ERAS.map(e => [e.id, e.name]));
@@ -195,11 +197,26 @@
       <div class="meta">${esc(w.y)}${c && (c.r || c.w) ? ` · ответов: ${c.r} ✓ ${c.w} ✗` : ''}</div>
       ${w.s ? `<p>${esc(w.s)}</p>` : ''}
       ${w.l ? `<div class="look"><div class="h">На что смотреть</div><p>${esc(w.l)}</p></div>` : ''}
+      <div class="plot" hidden></div>
       ${w.museum ? `<div class="meta" style="margin-top:16px">Где посмотреть: ${esc(w.museum)}</div>` : ''}
       <a href="${wikiUrl(w)}" target="_blank" rel="noopener">Статья в Википедии →</a>`;
     info.querySelector('.close').onclick = closeSheets;
     info.querySelector('.thumb').onclick = () => openViewer(w, false);
     openSheet(info);
+    plotOf(w).then(t => {
+      const box = info.querySelector('.plot');
+      if (!t || !box) return;
+      box.innerHTML = `<div class="h">${w.m && /Фотограф/.test(w.m) ? 'Что на снимке' : 'Сюжет'}</div>` + t.split('\n').map(p => `<p>${esc(p)}</p>`).join('');
+      box.hidden = false;
+    });
+  }
+
+  // Сюжеты лежат отдельным файлом и грузятся при первом открытии истории
+  let plotsP = null;
+  function plotOf(w) {
+    if (w.plot) return Promise.resolve(w.plot);
+    if (!plotsP) plotsP = fetch('plots.json').then(r => r.ok ? r.json() : {}).catch(() => { plotsP = null; return {}; });
+    return plotsP.then(P => P[w.id] || null);
   }
 
   function openMenu() {

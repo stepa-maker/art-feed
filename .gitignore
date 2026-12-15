@@ -1,0 +1,6 @@
+tools/cache/
+tools/thumbs/
+tools/*.txt
+tools/*.json
+!tools/rm2.json
+.impeccable/

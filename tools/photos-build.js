@@ -5,7 +5,7 @@ const DROP = ['Безмятежность', 'Семейный портрет (В
 // Ключ — ru- или en-название статьи. t: название, a: автор, y: год, s: свой текст, en: взять картинку из en-статьи, k: вид
 const OV = {
   'The Blue Marble': { t: 'Голубой мрамор', a: 'Экипаж «Аполлона-17»', y: '1972' },
-  'Pale Blue Dot': { t: 'Бледно-голубая точка', a: 'Зонд «Вояджер-1»', y: '1990' },
+  'Pale Blue Dot': { t: 'Бледно-голубая точка', a: 'Зонд «Вояджер-1»', y: '1990', src: 'https://upload.wikimedia.org/wikipedia/commons/7/73/Pale_Blue_Dot.png', iw: 453, ih: 614 },
   'Восход Земли': { a: 'Уильям Андерс', y: '1968' },
   'Обед на небоскрёбе': { a: 'Чарльз Эббетс (предположительно)', y: '1932' },
   'Знамя Победы над рейхстагом (фото Халдея)': { t: 'Знамя Победы над Рейхстагом', a: 'Евгений Халдей', y: '1945' },
@@ -159,9 +159,9 @@ for (const x of raw) {
   if (!s) { miss.push(key); continue; }
   const yy = o.y || (x.date && x.date.slice(0, 4));
   if (!yy) { miss.push('год: ' + key); continue; }
-  if (/\.tiff?$/i.test(img.src)) { const m = img.src.match(/commons\/(.\/..\/)(.+)$/); img.src = `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}${m[2]}/lossy-page1-${img.iw}px-${m[2]}.jpg`; }
+  if (/\.tiff?$/i.test(img.src)) { const m = img.src.match(/commons\/(.\/..\/)(.+)$/); img.src = `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}${m[2]}/lossy-page1-${img.iw > 330 ? 330 : 250}px-${m[2]}.jpg`; } // Wikimedia отдаёт превью только стандартных ширин
   out.push({ id: x.q, w: x.ru ? 'ru:' + x.ru : 'en:' + x.en, t: o.t || (x.ru || x.en).replace(/\s*\([^)]*\)\s*$/, ''), a: 'a' in o ? o.a : (x.cr || null), y: yy, e: eraOf(parseInt(yy.replace(/\D/g, ''), 10)),
-    m: kindOf(x, o.k), s, src: img.src, iw: img.iw, ih: img.ih, n: Math.min(x.n || 5, 60) });
+    m: kindOf(x, o.k), s, src: o.src || img.src, iw: o.iw || img.iw, ih: o.ih || img.ih, n: Math.min(x.n || 5, 60) });
 }
 fs.writeFileSync(__dirname + '/../photos.js', '// Знаменитые фотографии (tools/photos-build.js)\nconst PHOTOS = ' + JSON.stringify(out) + ';\nif (typeof module !== "undefined") module.exports = { PHOTOS };\n');
 console.log('фото', out.length, 'пропущено', miss.join(' | '));

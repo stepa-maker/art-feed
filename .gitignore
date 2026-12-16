@@ -7,3 +7,5 @@ tools/*.json
 !tools/plots-manual.json
 !tools/photo-raw.json
 !tools/photo-en.txt
+tools/review-*.jpg
+!tools/hires-reject.json

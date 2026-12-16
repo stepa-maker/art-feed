@@ -6,6 +6,8 @@
   const PHOTO_LIST = typeof PHOTOS !== 'undefined' ? PHOTOS : [];
   const PHOTO_IDS = new Set(PHOTO_LIST.map(p => p.id));
   const POOL = [...WORKS.filter(w => w.src), ...AUTO_LIST.filter(a => !PHOTO_IDS.has(a.id)), ...PHOTO_LIST];
+  // Картинки получше (tools/hires-build.js): src — для ленты, hi — максимальная версия для просмотра с зумом
+  if (typeof HIRES !== 'undefined') POOL.forEach(w => { const h = HIRES[w.id]; if (h) { if (h.src) w.src = h.src; w.hi = h.hi; w.hl = h.hl; } });
   const BY_ID = Object.fromEntries(POOL.map(w => [w.id, w]));
   const ERA_IDX = Object.fromEntries(ERAS.map((e, i) => [e.id, i]));
   const ERA_NAME = Object.fromEntries(ERAS.map(e => [e.id, e.name]));
@@ -275,6 +277,7 @@
 
   // Маленькое превью для коллекции
   function thumbOf(src) {
+    if (/wikiart\.org\//.test(src)) return src.replace(/!\w+\.jpg$/, '') + '!Blog.jpg';
     const m = src.match(/^(https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/\w+\/)(?:thumb\/)?([0-9a-f]\/[0-9a-f]{2}\/[^/]+)/);
     if (!m) return src;
     const name = m[2].split('/').pop();
@@ -285,7 +288,7 @@
   function shots(w) { return [w.src, ...((typeof GALLERY !== 'undefined' && GALLERY[w.id]) || [])]; }
   function plural(n) { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? '' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'а' : 'ов'; }
   function openViewer(w, hideTitle) {
-    Viewer.open(shots(w), hideTitle ? 'Сначала ответь на вопрос' : w.t, hideTitle ? '' : [w.a, w.y].filter(Boolean).join(', '));
+    Viewer.open(shots(w), hideTitle ? 'Сначала ответь на вопрос' : w.t, hideTitle ? '' : [w.a, w.y].filter(Boolean).join(', '), 0, null, [{ hi: w.hi, hl: w.hl }]);
   }
 
   function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }

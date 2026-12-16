@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Сравнение картинок</title>
+<style>
+body{background:#111;color:#ddd;font:12px system-ui;margin:10px}
+.row{display:grid;grid-template-columns:24px 200px 200px 1fr;gap:8px;align-items:center;border-bottom:1px solid #333;padding:4px 0}
+img{max-width:200px;max-height:150px;display:block;background:#222}
+.k{color:#888}.n{color:#fc6}.bad{color:#f66}
+</style>
+<div id="out"></div>
+<script>
+// tools/review.html?f=commons|wikiart|museums — слева текущая картинка, справа найденная замена
+const f = new URLSearchParams(location.search).get('f') || 'commons';
+const small = u => {
+  if (/wikiart\.org/.test(u)) return u.replace(/!\w+\.jpg$/, '') + '!Blog.jpg';
+  if (/images\.metmuseum\.org/.test(u)) return u.replace('/original/', '/web-large/');
+  const m = u.match(/^(https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/\w+\/)(?:thumb\/)?([0-9a-f]\/[0-9a-f]{2}\/[^/]+)/);
+  if (!m) return u; const n = m[2].split('/').pop();
+  return `${m[1]}thumb/${m[2]}/250px-${n}${/\.tiff?$/i.test(n) ? '.jpg' : ''}`;
+};
+Promise.all([fetch('hires-meta.json').then(r => r.json()), fetch(`hires-${f}.json`).then(r => r.json())]).then(([M, R]) => {
+  let i = 0;
+  document.getElementById('out').innerHTML = Object.entries(R).map(([k, v]) => {
+    const b = v.best, x = M[k];
+    return `<div class="row" data-k="${k}"><b>${++i}</b><img loading="lazy" src="${Math.max(x.ow, x.oh) < 1300 ? x.src : small(x.src)}"><img loading="lazy" src="${small(b.url)}">
+      <div><div>${v.t} — ${v.a || '?'}</div><div class="k">${k}</div>
+      <div class="n">${x.ow}×${x.oh} → ${b.w}×${b.h} ${b.file || b.title || ''} ${b.artist ? '/ ' + b.artist : ''}</div></div></div>`;
+  }).join('');
+});
+</script>

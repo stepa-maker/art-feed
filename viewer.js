@@ -4,7 +4,7 @@ window.Viewer = (() => {
   const img = V.querySelector('.stage img');
   const strip = V.querySelector('.strip');
   const hint = V.querySelector('.vhint');
-  let list = [], idx = 0, onClose = null;
+  let list = [], his = [], idx = 0, onClose = null;
   let s = 1, tx = 0, ty = 0, fit = { w: 0, h: 0, l: 0, t: 0 };
   const pts = new Map();
   let pinch = null, drag = null, lastTap = 0, hiLoaded = {};
@@ -39,13 +39,18 @@ window.Viewer = (() => {
   }
   function reset(anim) { s = 1; tx = 0; ty = 0; apply(anim); }
 
-  // Подменяем картинку на более крупную, сохраняя положение
+  // Подменяем картинку на более крупную, сохраняя положение.
+  // his[idx] = { hi, hl } — адрес самой крупной версии и её длинная сторона (из hires.js); без него — пробуем стандартные ширины Викисклада.
   function loadHi(px) {
-    const src = list[idx];
-    const key = idx + ':' + px;
-    if (hiLoaded[key] || !/\/\d+px-/.test(src)) return;
-    hiLoaded[key] = true;
-    const want = sized(src, px), pre = new Image();
+    const src = list[idx], h = his[idx];
+    const thumb = /\/\d+px-[^/]+$/.test(src);
+    let want;
+    if (h && h.hi) want = px < 3840 && thumb && h.hl > 2400 ? sized(src, 1920) : h.hi;
+    else if (thumb) want = sized(src, px);
+    else return;
+    if (hiLoaded[want] || want === src) return;
+    hiLoaded[want] = true;
+    const pre = new Image();
     pre.onload = () => { if (list[idx] === src && pre.naturalWidth > img.naturalWidth) { img._keep = true; img.src = want; } };
     pre.src = want;
   }
@@ -63,8 +68,8 @@ window.Viewer = (() => {
     const on = strip.children[idx]; if (on) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }
 
-  function open(srcs, title, sub, start = 0, cb) {
-    list = srcs; onClose = cb; hiLoaded = {};
+  function open(srcs, title, sub, start = 0, cb, hiList) {
+    list = srcs; his = hiList || []; onClose = cb; hiLoaded = {};
     V._sub = sub || '';
     V.querySelector('.vtop b').textContent = title || '';
     V.classList.toggle('multi', list.length > 1);

@@ -13,7 +13,6 @@
   const BY_ID = Object.fromEntries(POOL.map(w => [w.id, w]));
   const ERA_IDX = Object.fromEntries(ERAS.map((e, i) => [e.id, i]));
   const ERA_NAME = Object.fromEntries(ERAS.map(e => [e.id, e.name]));
-  const AUTHORS = [...new Set(POOL.filter(w => w.a).map(w => w.a))];
   // Через сколько карточек повторить вопрос после верного ответа (по «коробкам»).
   const GAPS = [3, 6, 14, 30, 70, 160];
   const KNOWN_BOX = 3;
@@ -53,27 +52,82 @@
     return quizOf(w);
   }
 
+  // ── похожесть работ: чтобы неверные варианты были правдоподобными (тот же вид, близкий год и эпоха)
+  const ROMAN = { I: 1, V: 5, X: 10, L: 50 };
+  const roman = r => [...r].reduce((t, ch, i, a) => ROMAN[ch] < (ROMAN[a[i + 1]] || 0) ? t - ROMAN[ch] : t + ROMAN[ch], 0);
+  function yearOf(w) {
+    if (w._yr !== undefined) return w._yr;
+    const s = String(w.y || ''), m = s.match(/\d[\d\s]*\d|\d/);
+    let n = m ? parseInt(m[0].replace(/\s/g, ''), 10) : NaN;
+    if (m && /лет назад/.test(s)) n = 2000 - n;
+    else if (!m) { const r = s.match(/\b([IVXL]+)\b/); if (r) n = roman(r[1]) * 100 - 50; }
+    if (/до н\.\s?э/.test(s)) n = -n;
+    return (w._yr = n);
+  }
+  function kindOf(w) {
+    if (w._kind) return w._kind;
+    const m = (w.m || '') + ' ' + w.t;
+    let k = 'paint';
+    if (/Фотограф/i.test(w.m || '')) k = 'photo';
+    else if (/скульпт/i.test(m) || (typeof GALLERY !== 'undefined' && GALLERY[w.id])) k = 'sculpt';
+    else if (/Рукопис|миниатюр|Евангели|Псалт|Часослов|Библи|Изборник|Апокалипсис|Кодекс|Легендарий|Гомилии/i.test(m)) k = 'book';
+    else if (w.e === 'byz' || /Икон|Византия|Русь|Богоматер|Божией Матери/i.test(m)) k = 'icon';
+    else if (/Гравюр|Рисун|Плакат|укиё/i.test(m)) k = 'graph';
+    else if (/роспис|фреск|мозаик|Палеолит|пещер/i.test(m)) k = 'wall';
+    else if (/Инсталляц|концептуал|реди-мейд|Стрит-арт/i.test(m)) k = 'object';
+    return (w._kind = k);
+  }
+  const firstWord = t => t.toLowerCase().replace(/[«»"]/g, '').split(/[\s,]+/)[0];
+  function dist(x, w, byTitle) {
+    const yw = yearOf(w), yx = yearOf(x), de = Math.abs(ERA_IDX[x.e] - ERA_IDX[w.e]);
+    let d = isNaN(yw) || isNaN(yx) ? de * 3 : Math.abs(yx - yw) / Math.max(12, (2030 - Math.min(yw, 2025)) / 10);
+    d += de * 0.7;
+    if (kindOf(x) !== kindOf(w)) d += 3;
+    if (byTitle && firstWord(x.t) === firstWord(w.t) && firstWord(w.t).length > 3) d -= 1;
+    return d;
+  }
+  const person = a => String(a || '').replace(/\s*\(.*?\)\s*/g, '').trim();
+  // Фамилии автора(ов): одного человека пишут по-разному («Джованни» и «Джан Лоренцо Бернини»), такие варианты не ставим рядом
+  const surnames = a => person(a).split(/\s+и\s+|,\s*/).map(x => x.trim().split(/\s+/).filter(t => !/^(старший|младший)$/i.test(t)).pop()).filter(Boolean).map(x => x.toLowerCase());
+  // «чибча» и подобное — культура, а не имя: такой «автор» не годится ни в ответ, ни в варианты
+  const named = a => !!a && /^[A-ZА-ЯЁ]/.test(a);
+  const BY_AUTHOR = {};
+  POOL.forEach(w => { if (w.a) (BY_AUTHOR[person(w.a)] = BY_AUTHOR[person(w.a)] || []).push(w); });
+
   function quizOf(w) {
     S.lastQuiz = S.step;
     const c = st(w.id);
     c.due = S.step + 5; // если вопрос пролистали без ответа — вернётся позже
     const n = c.box >= 2 ? 4 : 2;
-    const types = w.a ? (c.box >= 2 ? ['author', 'author', 'title', 'era'] : ['author']) : ['era', 'title'];
+    // Эпоху в двух вариантах легко угадать по картинке — у безымянных работ сначала спрашиваем название
+    const types = named(w.a) ? (c.box >= 2 ? ['author', 'author', 'title', 'era'] : ['author']) : (c.box >= 2 ? ['era', 'title', 'title'] : ['title']);
     const type = types[Math.floor(Math.random() * types.length)];
-    let right, pool;
-    if (type === 'author') { right = w.a; pool = AUTHORS.filter(a => a !== w.a); }
-    else if (type === 'title') { right = w.t; pool = POOL.filter(x => x.t !== w.t).map(x => x.t); }
-    else { right = ERA_NAME[w.e]; pool = ERAS.map(e => e.name).filter(n => n !== right); }
-    // Сложнее = отвлекающие варианты из той же или соседней эпохи
-    const close = v => {
-      if (type === 'era') return Math.abs(ERAS.findIndex(e => e.name === v) - ERA_IDX[w.e]);
-      const src = POOL.find(x => (type === 'author' ? x.a : x.t) === v);
-      return src ? Math.abs(ERA_IDX[src.e] - ERA_IDX[w.e]) : 9;
-    };
-    const hard = c.box >= 1;
-    pool = shuffle(pool);
-    if (hard) pool.sort((a, b) => close(a) - close(b));
-    const opts = shuffle([right, ...pool.slice(0, n - 1)]);
+    let right, cands;
+    if (type === 'author') {
+      right = w.a;
+      const me = person(w.a);
+      // Автор-кандидат оценивается по самой похожей своей работе; берём его имя так, как оно написано у этой работы
+      const mine = new Set(surnames(w.a));
+      cands = Object.entries(BY_AUTHOR).filter(([p]) => p !== me && named(p) && !surnames(p).some(x => mine.has(x)))
+        .map(([p, ws]) => { let best = ws[0], bd = Infinity; for (const x of ws) { const d = dist(x, w); if (d < bd) { bd = d; best = x; } } return { v: best.a, d: bd }; });
+    } else if (type === 'title') {
+      right = w.t;
+      const seen = new Set([w.t]);
+      cands = POOL.filter(x => !seen.has(x.t) && seen.add(x.t)).map(x => ({ v: x.t, d: dist(x, w, true) }));
+    } else {
+      right = ERA_NAME[w.e];
+      cands = ERAS.filter(e => e.id !== w.e).map(e => ({ v: e.name, d: Math.abs(ERA_IDX[e.id] - ERA_IDX[w.e]) }));
+    }
+    // Самые похожие, с лёгкой случайностью, чтобы варианты не повторялись из раза в раз
+    cands.forEach(o => o.d += Math.random() * 0.8);
+    cands.sort((a, b) => a.d - b.d);
+    const picked = [], used = new Set(type === 'author' ? surnames(right) : []);
+    for (const o of cands) {
+      if (picked.length >= n - 1) break;
+      if (type === 'author') { const sn = surnames(o.v); if (sn.some(x => used.has(x))) continue; sn.forEach(x => used.add(x)); }
+      picked.push(o.v);
+    }
+    const opts = shuffle([right, ...picked]);
     return { kind: 'quiz', w, type, right, opts };
   }
 

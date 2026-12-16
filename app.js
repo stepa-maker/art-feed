@@ -8,6 +8,8 @@
   const POOL = [...WORKS.filter(w => w.src), ...AUTO_LIST.filter(a => !PHOTO_IDS.has(a.id)), ...PHOTO_LIST];
   // Картинки получше (tools/hires-build.js): src — для ленты, hi — максимальная версия для просмотра с зумом
   if (typeof HIRES !== 'undefined') POOL.forEach(w => { const h = HIRES[w.id]; if (h) { if (h.src) w.src = h.src; w.hi = h.hi; w.hl = h.hl; } });
+  // Хвост ?utm_… в адресах Викисклада ломает превью — убираем
+  POOL.forEach(w => { w.src = w.src.replace(/\?utm_.*$/, ''); });
   const BY_ID = Object.fromEntries(POOL.map(w => [w.id, w]));
   const ERA_IDX = Object.fromEntries(ERAS.map((e, i) => [e.id, i]));
   const ERA_NAME = Object.fromEntries(ERAS.map(e => [e.id, e.name]));
@@ -123,7 +125,12 @@
       <div class="cap">${cap}</div>`;
     const im = card.querySelector('.art img');
     im.onload = () => im.classList.add('ok');
-    im.onerror = () => { im.alt = 'Картинка не загрузилась'; im.classList.add('ok'); };
+    // Не загрузилась (часто Викисклад временно отвечает «слишком много запросов») — ещё две попытки с паузой
+    let tries = 0;
+    im.onerror = () => {
+      if (tries < 2 && card._src) { const n = ++tries; setTimeout(() => { im.src = card._src + (card._src.includes('?') ? '&' : '?') + 'r=' + n; }, 2500 * n); return; }
+      im.alt = 'Картинка не загрузилась'; im.classList.add('ok');
+    };
     card._src = img.src.replace(/[?&]utm_.*$/, '');
     card.querySelector('[data-info]').onclick = () => openInfo(w);
     // Тап по картинке — смотреть на весь экран (в вопросе — только после ответа, чтобы не подсмотреть подпись)
@@ -278,9 +285,11 @@
   // Маленькое превью для коллекции
   function thumbOf(src) {
     if (/wikiart\.org\//.test(src)) return src.replace(/!\w+\.jpg$/, '') + '!Blog.jpg';
+    if (/images\.metmuseum\.org\//.test(src)) return src.replace('/original/', '/web-large/');
     const m = src.match(/^(https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/\w+\/)(?:thumb\/)?([0-9a-f]\/[0-9a-f]{2}\/[^/]+)/);
     if (!m) return src;
     const name = m[2].split('/').pop();
+    if (/\.pdf$/i.test(name)) return `${m[1]}thumb/${m[2]}/page1-250px-${name}.jpg`;
     return `${m[1]}thumb/${m[2]}/250px-${name}${/\.tiff?$/i.test(name) ? '.jpg' : ''}`;
   }
 

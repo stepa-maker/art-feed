@@ -61,7 +61,7 @@ const BAD = /detail|ausschnitt|crop|frame|rahmen|signature|verso|reverse|back|x-
           const big = Math.max(ii.width, ii.height);
           if (Math.abs(ar / ar0 - 1) > 0.12) continue;          // другие пропорции — скорее всего не то (рама, деталь, зал)
           if (big < Math.max(1.5 * L(x), 1280)) continue;
-          cands.push({ file: p.title.replace(/^File:/, ''), w: ii.width, h: ii.height, url: ii.url, mime: ii.mime, inP18: (wd[x.qid] || {}).p18?.includes(p.title.replace(/^File:/, '')) });
+          cands.push({ file: p.title.replace(/^File:/, ''), w: ii.width, h: ii.height, url: ii.url.split("?")[0], mime: ii.mime, inP18: (wd[x.qid] || {}).p18?.includes(p.title.replace(/^File:/, '')) });
         }
         await sleep(500);
       }

@@ -9,3 +9,4 @@ tools/*.json
 !tools/photo-en.txt
 tools/review-*.jpg
 !tools/hires-reject.json
+tools/*.log
